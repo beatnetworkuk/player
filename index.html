@@ -47,15 +47,15 @@
             id="audio-stream-frame"
             width="100%"
             height="60"
-            src="https://player-widget.mixcloud.com/widget/iframe/?hide_cover=1&mini=1&light=0&feed=%2Fbeatdancedigital%2F"
+            src=""
             frameborder="0"
-            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-            allow="encrypted-media; fullscreen; autoplay; idle-detection; microphone; web-share;"
+            sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+            allow="encrypted-media; fullscreen; autoplay; idle-detection; microphone; web-share; speaker-selection"
             class="pointer-events-none absolute top-0 left-0 w-full h-[60px] opacity-[0.01] z-0 border-0">
         </iframe>
 
         <!-- HTML5 Live Radio Stream Audio Element -->
-        <audio id="live-radio-audio" preload="none" crossorigin="anonymous"></audio>
+        <audio id="live-radio-audio" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline></audio>
 
         <!-- Now Playing Bar (Live Radio Primary + On-Demand Mode) -->
         <div class="relative z-10 p-4 sm:p-5 bg-[#2a2625] border-b border-white/10">
@@ -252,7 +252,7 @@
                     setPlaybackVisuals(false, false);
                 }
             });
-            audio.addEventListener('error', () => {
+            audio.addEventListener('error', (e) => {
                 if (mode === 'live') {
                     clearTimeout(bufferTimeout);
                     setPlaybackVisuals(false, false);
@@ -327,8 +327,10 @@
             const audio = document.getElementById('live-radio-audio');
             if (autoplay && audio) {
                 startBufferState(0);
-                audio.src = `${LIVE_STREAM_URL}?t=${Date.now()}`;
-                audio.play().catch(() => {
+                // Ensure secure HTTPS URL and append timestamp to prevent browser caching stale streams
+                audio.src = LIVE_STREAM_URL + '?_=' + Date.now();
+                audio.load();
+                audio.play().catch((err) => {
                     setPlaybackVisuals(false, false);
                 });
             } else {
@@ -339,20 +341,15 @@
         function togglePlayPause() {
             const audio = document.getElementById('live-radio-audio');
             
-            // Explicit user-gesture audio context unlock for iOS Safari
             if (audio) {
                 audio.muted = false;
-                audio.play().then(() => {
-                    audio.pause();
-                }).catch(err => {});
+                audio.volume = 1.0;
             }
 
             if (mode === 'live') {
                 if (!audio) return;
                 if (isPlaying || isBuffering) {
                     audio.pause();
-                    audio.removeAttribute('src');
-                    audio.load();
                     setPlaybackVisuals(false, false);
                 } else {
                     switchToLiveRadio(true);
@@ -475,15 +472,7 @@
         function playEpisodeByIndex(index, autoplay = true) {
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
-                audio.muted = false;
-                audio.play().then(() => {
-                    audio.pause();
-                }).catch(err => {});
-                if (!audio.paused) {
-                    audio.pause();
-                    audio.removeAttribute('src');
-                    audio.load();
-                }
+                audio.pause();
             }
 
             const show = allShows[index];
@@ -521,8 +510,7 @@
             if (!iframe) return;
             loadedStreamKey = feedKey;
             const encodedFeed = encodeURIComponent(feedKey);
-            // Added explicit mute=0 and playsinline for iOS compatibility
-            const autoFlag = autoplay ? '&autoplay=1&mute=0&playsinline=1' : '';
+            const autoFlag = autoplay ? '&autoplay=1&mute=0&playsinline=1' : '&mute=0&playsinline=1';
             
             setTimeout(() => {
                 if (isBuffering && mode === 'station') {
@@ -554,14 +542,14 @@
                                 streamController.play();
                             }
                         });
-                    } else if (attempts > 20) {
+                    } else if (attempts > 25) {
                         clearInterval(seekCheck);
                         if (autoplay && streamController) {
                             streamController.play();
                         }
                     }
                 }, 300);
-            }, 800);
+            }, 900);
         }
 
         function escapeHtml(text) {
@@ -575,16 +563,12 @@
             initStreamController();
             loadRecentShows();
 
-            const unlockHandler = () => {
-                const audio = document.getElementById('live-radio-audio');
-                if (audio) {
-                    audio.load();
-                }
-                window.removeEventListener('touchstart', unlockHandler);
-                window.removeEventListener('click', unlockHandler);
-            };
-            window.addEventListener('touchstart', unlockHandler, { once: true });
-            window.addEventListener('click', unlockHandler, { once: true });
+            // Pre-load audio source so Chrome & Safari have the stream ready upon user tap
+            const audio = document.getElementById('live-radio-audio');
+            if (audio) {
+                audio.src = LIVE_STREAM_URL;
+                audio.load();
+            }
 
             const root = document.getElementById('beat-embed-root');
             if (root && typeof ResizeObserver !== 'undefined') {
