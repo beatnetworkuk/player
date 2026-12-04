@@ -338,8 +338,10 @@
 
         function togglePlayPause() {
             const audio = document.getElementById('live-radio-audio');
+            
+            // Explicit user-gesture audio context unlock for iOS Safari
             if (audio) {
-                audio.load();
+                audio.muted = false;
                 audio.play().then(() => {
                     audio.pause();
                 }).catch(err => {});
@@ -473,7 +475,7 @@
         function playEpisodeByIndex(index, autoplay = true) {
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
-                audio.load();
+                audio.muted = false;
                 audio.play().then(() => {
                     audio.pause();
                 }).catch(err => {});
@@ -519,7 +521,8 @@
             if (!iframe) return;
             loadedStreamKey = feedKey;
             const encodedFeed = encodeURIComponent(feedKey);
-            const autoFlag = autoplay ? '&autoplay=1&mute=0' : '';
+            // Added explicit mute=0 and playsinline for iOS compatibility
+            const autoFlag = autoplay ? '&autoplay=1&mute=0&playsinline=1' : '';
             
             setTimeout(() => {
                 if (isBuffering && mode === 'station') {
