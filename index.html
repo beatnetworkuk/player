@@ -42,7 +42,7 @@
     <!-- BEAT North Wales Branded Embed Container -->
     <div id="beat-embed-root" class="relative w-full max-w-full bg-[#211e1d] border border-white/10 rounded-lg overflow-hidden shadow-xl">
 
-        <!-- Active Audio Stream Engine: kept at full standard dimensions in viewport with opacity-[0.01] & pointer-events-none so browsers allow audio without showing a second player -->
+        <!-- Active Audio Stream Engine: kept in viewport with opacity-[0.01] & pointer-events-none so mobile apps allow audio without showing a second player -->
         <iframe
             id="audio-stream-frame"
             width="100%"
@@ -88,7 +88,7 @@
                             BEAT North Wales — Live Broadcast
                         </h2>
 
-                        <!-- Live Broadcast Status Subtitle (Scrub bar and timings removed for live radio feel) -->
+                        <!-- Live Broadcast Status Subtitle -->
                         <div class="flex items-center gap-2 mt-1.5">
                             <span id="stream-status-text" class="text-xs text-zinc-400 truncate">
                                 Live from North Wales • Click play to listen live
@@ -117,7 +117,7 @@
         <div class="relative z-10 px-4 py-3 bg-[#1a1817] border-b border-white/10 flex items-center justify-between gap-3">
             <span class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-[#d64334]"></span>
-                Listen to our other stations <span id="shows-count" class="text-zinc-400 font-medium"></span>
+                Listen to our other stations <span id="shows-count" class="text-zinc-400 font-medium">(2)</span>
             </span>
             <div class="relative w-44 sm:w-56">
                 <i class="fa-solid fa-magnifying-glass text-[11px] text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
@@ -126,33 +126,36 @@
             </div>
         </div>
 
-        <!-- Auto-Expanding List of Shows (No fixed max-height so embed height adapts naturally) -->
-        <div id="shows-list" class="relative z-10 divide-y divide-white/10">
-            <!-- Loading State -->
-            <div class="p-4 flex items-center gap-3 animate-pulse">
-                <div class="w-11 h-11 rounded-md bg-white/5"></div>
-                <div class="flex-1 space-y-2">
-                    <div class="h-3.5 bg-white/5 rounded w-2/3"></div>
-                    <div class="h-2.5 bg-white/5 rounded w-1/3"></div>
-                </div>
-            </div>
-            <div class="p-4 flex items-center gap-3 animate-pulse">
-                <div class="w-11 h-11 rounded-md bg-white/5"></div>
-                <div class="flex-1 space-y-2">
-                    <div class="h-3.5 bg-white/5 rounded w-1/2"></div>
-                    <div class="h-2.5 bg-white/5 rounded w-1/4"></div>
-                </div>
-            </div>
-        </div>
+        <!-- Auto-Expanding List of Shows -->
+        <div id="shows-list" class="relative z-10 divide-y divide-white/10"></div>
     </div>
 
     <script>
         const LIVE_STREAM_URL = 'https://uksoutha.streaming.broadcast.radio/beat-north-wales';
-        const CHANNEL_HANDLE = 'beatdancedigital';
-        const FEED_ENDPOINT = `https://api.mixcloud.com/${CHANNEL_HANDLE}/cloudcasts/?limit=15`;
 
-        let allShows = [];
-        let filteredShows = [];
+        // Direct curated station list guaranteed to render instantly on mobile apps without waiting for external API network requests
+        let allShows = [
+            {
+                key: '/beatdancedigital/',
+                name: 'BEAT Dance — Non-Stop Club & Dance',
+                pictures: {
+                    large: 'https://placehold.co/300x300/211e1d/d64334?text=BEAT+DANCE',
+                    medium: 'https://placehold.co/150x150/211e1d/d64334?text=BEAT'
+                },
+                tags: [{name: 'Dance'}, {name: 'Club'}]
+            },
+            {
+                key: '/beatdancedigital/beat-anthems/',
+                name: 'BEAT Anthems — Massive Throwback Favourites',
+                pictures: {
+                    large: 'https://placehold.co/300x300/211e1d/d64334?text=BEAT+ANTHEMS',
+                    medium: 'https://placehold.co/150x150/211e1d/d64334?text=ANTHEMS'
+                },
+                tags: [{name: 'Anthems'}, {name: 'Throwback'}]
+            }
+        ];
+
+        let filteredShows = [...allShows];
         let mode = 'live'; // 'live' or 'station'
         let activeKey = 'LIVE_MAIN';
         let loadedStreamKey = '';
@@ -161,18 +164,6 @@
         let streamController = null;
         let widgetReady = false;
         let bufferTimeout = null;
-
-        // Clean fallback station if the remote feed is temporarily unreachable
-        const FALLBACK_EPISODES = [
-            {
-                key: '/beatdancedigital/',
-                name: 'BEAT Dance — Non-Stop Club & Dance',
-                pictures: {
-                    large: 'https://placehold.co/300x300/211e1d/d64334?text=BEAT',
-                    medium: 'https://placehold.co/150x150/211e1d/d64334?text=BEAT'
-                }
-            }
-        ];
 
         function broadcastEmbedHeight() {
             const root = document.getElementById('beat-embed-root');
@@ -286,7 +277,6 @@
 
                     streamController.events.ended.on(() => {
                         if (mode === 'station') {
-                            // Loop automatically when show finishes by jumping to another random point and playing
                             try {
                                 streamController.getDuration().then(duration => {
                                     const minSec = 120;
@@ -354,7 +344,12 @@
 
             if (loadedStreamKey && streamController && widgetReady) {
                 if (!isPlaying) startBufferState(2500);
-                streamController.togglePlay();
+                // Ensure mobile web-views explicitly trigger play through widget
+                try {
+                    streamController.play();
+                } catch(e) {
+                    streamController.togglePlay();
+                }
                 return;
             }
 
@@ -362,23 +357,6 @@
                 const idx = allShows.findIndex(s => s.key === activeKey);
                 playEpisodeByIndex(idx >= 0 ? idx : 0, true);
             }
-        }
-
-        async function loadRecentShows() {
-            try {
-                const response = await fetch(FEED_ENDPOINT);
-                if (!response.ok) throw new Error('Feed fetch failed');
-                const data = await response.json();
-                allShows = (data && data.data && data.data.length > 0) ? data.data : FALLBACK_EPISODES;
-            } catch (err) {
-                allShows = FALLBACK_EPISODES;
-            }
-
-            filteredShows = [...allShows];
-            document.getElementById('shows-count').innerText = `(${allShows.length})`;
-
-            renderList();
-            broadcastEmbedHeight();
         }
 
         function filterShows() {
@@ -399,6 +377,8 @@
         function renderList() {
             const container = document.getElementById('shows-list');
             if (!container) return;
+
+            document.getElementById('shows-count').innerText = `(${allShows.length})`;
 
             if (!filteredShows.length) {
                 container.innerHTML = `
@@ -501,7 +481,8 @@
             if (!iframe) return;
             loadedStreamKey = feedKey;
             const encodedFeed = encodeURIComponent(feedKey);
-            const autoFlag = autoplay ? '&autoplay=1' : '';
+            // Request explicit autoplay and unmuted parameters for mobile web-views
+            const autoFlag = autoplay ? '&autoplay=1&mute=0' : '';
             
             setTimeout(() => {
                 if (isBuffering && mode === 'station') {
@@ -512,7 +493,6 @@
             iframe.src = `https://player-widget.mixcloud.com/widget/iframe/?hide_cover=1&mini=1&light=0${autoFlag}&feed=${encodedFeed}`;
             widgetReady = false;
             
-            // Once widget iframe loads and connects, seek to a random starting position so it sounds like live radio
             setTimeout(() => {
                 initStreamController();
                 let attempts = 0;
@@ -525,14 +505,20 @@
                             const maxSec = Math.max(minSec + 10, (duration || 3600) * 0.75);
                             const randomSec = Math.floor(Math.random() * (maxSec - minSec)) + minSec;
                             streamController.seek(randomSec);
-                            if (autoplay) streamController.play();
+                            if (autoplay) {
+                                streamController.play();
+                            }
                         }).catch(() => {
                             streamController.seek(600);
-                            if (autoplay) streamController.play();
+                            if (autoplay) {
+                                streamController.play();
+                            }
                         });
                     } else if (attempts > 20) {
                         clearInterval(seekCheck);
-                        if (autoplay && streamController) streamController.play();
+                        if (autoplay && streamController) {
+                            streamController.play();
+                        }
                     }
                 }, 300);
             }, 800);
@@ -547,7 +533,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             initLiveAudio();
             initStreamController();
-            loadRecentShows();
+            renderList();
 
             const root = document.getElementById('beat-embed-root');
             if (root && typeof ResizeObserver !== 'undefined') {
