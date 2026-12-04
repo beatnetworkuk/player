@@ -332,6 +332,10 @@
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
                 audio.load();
+                // iOS requires an explicit play() call directly inside a user tap event
+                audio.play().then(() => {
+                    audio.pause();
+                }).catch(err => {});
             }
 
             if (mode === 'live') {
@@ -447,6 +451,9 @@
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
                 audio.load();
+                audio.play().then(() => {
+                    audio.pause();
+                }).catch(err => {});
                 if (!audio.paused) {
                     audio.pause();
                     audio.removeAttribute('src');
@@ -542,14 +549,17 @@
             initStreamController();
             renderList();
 
-            // Mobile Safari touch-unlock handler
-            document.addEventListener('touchstart', function unlockSafariAudio() {
+            // Mobile Safari touch-unlock handler across entire document
+            const unlockHandler = () => {
                 const audio = document.getElementById('live-radio-audio');
                 if (audio) {
                     audio.load();
                 }
-                document.removeEventListener('touchstart', unlockSafariAudio);
-            }, { once: true });
+                window.removeEventListener('touchstart', unlockHandler);
+                window.removeEventListener('click', unlockHandler);
+            };
+            window.addEventListener('touchstart', unlockHandler, { once: true });
+            window.addEventListener('click', unlockHandler, { once: true });
 
             const root = document.getElementById('beat-embed-root');
             if (root && typeof ResizeObserver !== 'undefined') {
