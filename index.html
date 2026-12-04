@@ -419,12 +419,16 @@
             
             if (iframe) iframe.src = embedUrl;
 
-            // If direct audio url is available from API, set it up as a robust fallback
-            if (fallbackAudio && item.audioUrl) {
-                fallbackAudio.src = item.audioUrl;
+            // Direct HTML5 audio fallback playback support for restricted environments
+            if (fallbackAudio) {
+                // Construct direct mp3 stream source from Mixcloud cloudcast key pattern
+                const directStreamUrl = `https://streammix.mixcloud.com/c/m/48/${feedPath.replace(/^\//, '').replace(/\/$/, '')}.mp3`;
+                fallbackAudio.src = directStreamUrl;
                 fallbackAudio.load();
                 if (autoplay) {
-                    fallbackAudio.play().catch(() => {});
+                    fallbackAudio.play().catch(() => {
+                        console.log('Direct fallback audio stream waiting for interaction');
+                    });
                 }
             }
 
