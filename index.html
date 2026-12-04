@@ -101,7 +101,7 @@
                 Stations & Shows <span id="shows-count" class="text-zinc-400 font-medium">(Loading...)</span>
             </span>
             <div class="flex items-center gap-3">
-                <span class="text-[10px] bg-[#d64334]/20 text-[#d64334] font-bold px-2 py-0.5 rounded border border-[#d64334]/30">v1.2.8-draft</span>
+                <span class="text-[10px] bg-[#d64334]/20 text-[#d64334] font-bold px-2 py-0.5 rounded border border-[#d64334]/30">v1.2.7-draft</span>
                 <button onclick="fetchMixcloudShows()" class="text-[10px] text-zinc-400 hover:text-white transition-colors">
                     <i class="fa-solid fa-rotate mr-1"></i> Refresh
                 </button>
@@ -116,9 +116,10 @@
             </div>
         </div>
 
-        <!-- Hidden 1px x 1px Mixcloud Embed Layer positioned underneath UI -->
+        <!-- Hidden 1px x 1px Mixcloud Embed Layer positioned underneath UI + Direct Audio Fallback -->
         <div id="mixcloud-embed-container" class="absolute bottom-0 right-0 w-[1px] h-[1px] opacity-0 overflow-hidden z-0 pointer-events-none">
             <iframe id="mixcloud-iframe" width="100" height="100" frameborder="0" allow="autoplay" src=""></iframe>
+            <audio id="mixcloud-audio-fallback" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline></audio>
         </div>
     </div>
 
@@ -205,6 +206,22 @@
                     document.getElementById('stream-status-text').innerText = 'Stream connection paused — tap play';
                 }
             });
+
+            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
+            if (fallbackAudio) {
+                fallbackAudio.addEventListener('playing', () => {
+                    if (mode === 'station') setPlaybackVisuals(true, false);
+                });
+                fallbackAudio.addEventListener('pause', () => {
+                    if (mode === 'station') setPlaybackVisuals(false, false);
+                });
+                fallbackAudio.addEventListener('error', () => {
+                    if (mode === 'station') {
+                        setPlaybackVisuals(false, false);
+                        document.getElementById('stream-status-text').innerText = 'Playback restricted — tap play to retry';
+                    }
+                });
+            }
         }
 
         function switchToLiveRadio(autoplay = true) {
@@ -212,7 +229,9 @@
             activeKey = 'LIVE_MAIN';
 
             const iframe = document.getElementById('mixcloud-iframe');
-            if (iframe) iframe.src = ''; // stop mixcloud audio
+            if (iframe) iframe.src = ''; 
+            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
+            if (fallbackAudio) fallbackAudio.pause();
 
             document.getElementById('active-cover').src = BEAT_NORTH_WALES_ART;
             document.getElementById('active-title').innerText = 'BEAT North Wales — Live Broadcast';
@@ -242,10 +261,9 @@
 
         function togglePlayPause() {
             const audio = document.getElementById('live-radio-audio');
-            if (audio) {
-                audio.muted = false;
-                audio.volume = 1.0;
-            }
+            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
+            if (audio) { audio.muted = false; audio.volume = 1.0; }
+            if (fallbackAudio) { fallbackAudio.muted = false; fallbackAudio.volume = 1.0; }
 
             if (mode === 'live') {
                 if (!audio) return;
@@ -258,10 +276,11 @@
                 return;
             }
 
-            // Mixcloud mode toggle: toggle between playing and clearing iframe source
+            // Mixcloud mode toggle: toggle between iframe widget and fallback audio
             const iframe = document.getElementById('mixcloud-iframe');
             if (isPlaying) {
                 if (iframe) iframe.src = '';
+                if (fallbackAudio) fallbackAudio.pause();
                 setPlaybackVisuals(false, false);
             } else {
                 playItemByIndex(activeShowIndex, true);
@@ -288,23 +307,24 @@
                         key: item.key,
                         name: item.name || 'Untitled Show',
                         picture: item.pictures?.large || item.pictures?.medium || BEAT_NORTH_WALES_ART,
-                        tags: item.tags ? item.tags.map(t => t.name).join(', ') : 'BEAT Show'
+                        tags: item.tags ? item.tags.map(t => t.name).join(', ') : 'BEAT Show',
+                        audioUrl: item.audio_url || null
                     }));
                 } else {
                     fetchedShows = [
-                        { type: 'mixcloud', key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: BEAT_NORTH_WALES_ART, tags: 'Dance' },
-                        { type: 'mixcloud', key: '/beatdancedigital/beat-anthems/', name: 'BEAT Hits & Anthems', picture: BEAT_NORTH_WALES_ART, tags: 'Hits' }
+                        { type: 'mixcloud', key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: BEAT_NORTH_WALES_ART, tags: 'Dance', audioUrl: null },
+                        { type: 'mixcloud', key: '/beatdancedigital/beat-anthems/', name: 'BEAT Hits & Anthems', picture: BEAT_NORTH_WALES_ART, tags: 'Hits', audioUrl: null }
                     ];
                 }
 
-                // Prepend live station as the first item in the list
                 allShows = [
                     {
                         type: 'live',
                         key: 'LIVE_MAIN',
                         name: 'BEAT North Wales — Live Broadcast',
                         picture: BEAT_NORTH_WALES_ART,
-                        tags: 'Live Station'
+                        tags: 'Live Station',
+                        audioUrl: null
                     },
                     ...fetchedShows
                 ];
@@ -314,8 +334,8 @@
             } catch (err) {
                 console.error('Error fetching Mixcloud shows:', err);
                 allShows = [
-                    { type: 'live', key: 'LIVE_MAIN', name: 'BEAT North Wales — Live Broadcast', picture: BEAT_NORTH_WALES_ART, tags: 'Live Station' },
-                    { type: 'mixcloud', key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: BEAT_NORTH_WALES_ART, tags: 'Dance' }
+                    { type: 'live', key: 'LIVE_MAIN', name: 'BEAT North Wales — Live Broadcast', picture: BEAT_NORTH_WALES_ART, tags: 'Live Station', audioUrl: null },
+                    { type: 'mixcloud', key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: BEAT_NORTH_WALES_ART, tags: 'Dance', audioUrl: null }
                 ];
                 document.getElementById('shows-count').innerText = `(${allShows.length})`;
                 renderList();
@@ -368,13 +388,15 @@
             const item = allShows[index];
             if (!item) return;
 
+            activeShowIndex = index;
+
             if (item.type === 'live') {
                 switchToLiveRadio(autoplay);
                 return;
             }
 
-            const audio = document.getElementById('live-radio-audio');
-            if (audio) audio.pause();
+            const liveAudio = document.getElementById('live-radio-audio');
+            if (liveAudio) liveAudio.pause();
 
             mode = 'station';
             activeKey = item.key;
@@ -386,14 +408,24 @@
             document.getElementById('back-to-live-btn').classList.remove('hidden');
 
             const iframe = document.getElementById('mixcloud-iframe');
-            if (iframe) {
-                let feedPath = item.key;
-                if (!feedPath.startsWith('/')) feedPath = '/' + feedPath;
-                if (!feedPath.endsWith('/')) feedPath = feedPath + '/';
+            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
 
-                const randomStartSeconds = Math.floor(Math.random() * 901);
-                const embedUrl = `https://www.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(feedPath)}&hide_cover=1&light=0&autoplay=${autoplay ? 1 : 0}&start=${randomStartSeconds}`;
-                iframe.src = embedUrl;
+            let feedPath = item.key;
+            if (!feedPath.startsWith('/')) feedPath = '/' + feedPath;
+            if (!feedPath.endsWith('/')) feedPath = '/' + feedPath;
+
+            const randomStartSeconds = Math.floor(Math.random() * 901);
+            const embedUrl = `https://www.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(feedPath)}&hide_cover=1&light=0&autoplay=${autoplay ? 1 : 0}&start=${randomStartSeconds}`;
+            
+            if (iframe) iframe.src = embedUrl;
+
+            // If direct audio url is available from API, set it up as a robust fallback
+            if (fallbackAudio && item.audioUrl) {
+                fallbackAudio.src = item.audioUrl;
+                fallbackAudio.load();
+                if (autoplay) {
+                    fallbackAudio.play().catch(() => {});
+                }
             }
 
             setPlaybackVisuals(true, false);
