@@ -97,41 +97,41 @@
             </div>
         </div>
 
-        <!-- Official Mixcloud Embed Container (Visible & Interactive on all devices) -->
-        <div id="mixcloud-embed-container" class="hidden w-full bg-[#181615] border-b border-white/10">
-            <iframe id="mixcloud-iframe" width="100%" height="120" frameborder="0" allow="autoplay" src=""></iframe>
+        <!-- Hidden Official Mixcloud Embed Container (Acts as invisible audio player for iOS/Safari) -->
+        <div id="mixcloud-embed-container" class="hidden absolute opacity-0 pointer-events-none w-0 h-0 overflow-hidden">
+            <iframe id="mixcloud-iframe" width="0" height="0" frameborder="0" allow="autoplay" src=""></iframe>
         </div>
 
         <!-- Station Selector Header -->
         <div class="relative z-10 px-4 py-3 bg-[#1a1817] border-b border-white/10 flex items-center justify-between gap-3">
             <span class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-[#d64334]"></span>
-                BEAT Channels <span class="text-zinc-400 font-medium">(2)</span>
+                Mixcloud Shows <span id="shows-count" class="text-zinc-400 font-medium">(Loading...)</span>
             </span>
+            <button onclick="fetchMixcloudShows()" class="text-[10px] text-zinc-400 hover:text-white transition-colors">
+                <i class="fa-solid fa-rotate mr-1"></i> Refresh
+            </button>
         </div>
 
         <!-- Station List -->
         <div id="shows-list" class="relative z-10 divide-y divide-white/10">
-            <!-- Populated instantly -->
+            <div class="p-6 text-center text-zinc-400 text-xs">
+                <i class="fa-solid fa-circle-notch fa-spin text-base text-[#d64334] mb-2"></i>
+                <p>Loading latest shows from Mixcloud...</p>
+            </div>
         </div>
     </div>
 
     <script>
         const LIVE_STREAM_URL = 'https://uksoutha.streaming.broadcast.radio/beat-north-wales';
 
-        const allShows = [
-            {
-                key: '/beatdancedigital/',
-                name: 'Dance',
-                picture: 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png'
-            },
-            {
-                key: '/beatdancedigital/beat-anthems/',
-                name: 'Hits of 26',
-                picture: 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png'
-            }
+        // Mixcloud cloudcasts feed endpoints for your channels
+        const MIXCLOUD_API_URLS = [
+            'https://api.mixcloud.com/beatdancedigital/cloudcasts/',
+            'https://api.mixcloud.com/beatdancedigital/beat-anthems/cloudcasts/'
         ];
 
+        let allShows = [];
         let mode = 'live'; // 'live' or 'station'
         let activeKey = 'LIVE_MAIN';
         let isPlaying = false;
@@ -172,7 +172,7 @@
                 if (buffering) {
                     statusText.innerText = 'Connecting audio...';
                 } else if (playing) {
-                    statusText.innerText = mode === 'live' ? 'Live on air • Streaming' : 'Playing channel embed';
+                    statusText.innerText = mode === 'live' ? 'Live on air • Streaming' : 'Playing Mixcloud show';
                 } else {
                     statusText.innerText = mode === 'live' ? 'Live broadcast • Tap play' : 'Paused';
                 }
@@ -203,7 +203,6 @@
             mode = 'live';
             activeKey = 'LIVE_MAIN';
 
-            // Hide Mixcloud embed container, show live audio
             document.getElementById('mixcloud-embed-container').classList.add('hidden');
             const iframe = document.getElementById('mixcloud-iframe');
             if (iframe) iframe.src = '';
@@ -252,13 +251,59 @@
                 return;
             }
 
-            // In station mode, play the first station if not already playing
-            playStationByIndex(0, true);
+            if (allShows.length > 0) {
+                playShowByIndex(0, true);
+            }
+        }
+
+        async function fetchMixcloudShows() {
+            try {
+                const results = await Promise.all(
+                    MIXCLOUD_API_URLS.map(url => fetch(url).then(res => res.json()).catch(() => ({ data: [] })))
+                );
+
+                let combined = [];
+                results.forEach(res => {
+                    if (res && res.data) {
+                        combined = combined.concat(res.data);
+                    }
+                });
+
+                if (combined.length > 0) {
+                    allShows = combined.map(item => ({
+                        key: item.key, // e.g. /beatdancedigital/show-name/
+                        name: item.name || 'Untitled Show',
+                        picture: item.pictures?.large || item.pictures?.medium || 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png',
+                        tags: item.tags ? item.tags.map(t => t.name).join(', ') : 'BEAT Show'
+                    }));
+                } else {
+                    // Fallback sample shows if API fails or is empty
+                    allShows = [
+                        { key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png', tags: 'Dance' },
+                        { key: '/beatdancedigital/beat-anthems/', name: 'BEAT Hits & Anthems', picture: 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b91176b1f20d.png', tags: 'Hits' }
+                    ];
+                }
+
+                document.getElementById('shows-count').innerText = `(${allShows.length})`;
+                renderList();
+            } catch (err) {
+                console.error('Error fetching Mixcloud shows:', err);
+                allShows = [
+                    { key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png', tags: 'Dance' }
+                ];
+                document.getElementById('shows-count').innerText = `(${allShows.length})`;
+                renderList();
+            }
         }
 
         function renderList() {
             const container = document.getElementById('shows-list');
             if (!container) return;
+
+            if (allShows.length === 0) {
+                container.innerHTML = `<div class="p-6 text-center text-zinc-400 text-xs">No shows found.</div>`;
+                return;
+            }
 
             container.innerHTML = allShows.map((show, idx) => {
                 const isSelected = mode === 'station' && show.key === activeKey;
@@ -267,7 +312,7 @@
                 else if (isSelected && isPlaying) btnIcon = 'fa-pause text-xs';
 
                 return `
-                    <div onclick="playStationByIndex(${idx}, true)"
+                    <div onclick="playShowByIndex(${idx}, true)"
                          class="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${isSelected ? 'bg-[#d64334]/15' : 'hover:bg-white/[0.04]'}">
                         <div class="flex items-center gap-3.5 min-w-0 flex-1">
                             <div class="relative w-12 h-12 rounded-md overflow-hidden bg-[#181615] flex-shrink-0 border ${isSelected ? 'border-[#d64334]' : 'border-white/10'}">
@@ -279,7 +324,7 @@
                                 </p>
                                 <p class="text-[11px] text-zinc-400 mt-0.5 truncate flex items-center gap-1.5">
                                     <span class="w-1.5 h-1.5 rounded-full ${isSelected && isPlaying ? 'bg-[#d64334] animate-pulse' : 'bg-zinc-500'}"></span>
-                                    ${isSelected && isPlaying ? 'Playing Embed' : 'Mixcloud Embed'}
+                                    ${isSelected && isPlaying ? 'Playing Embed' : show.tags}
                                 </p>
                             </div>
                         </div>
@@ -293,7 +338,7 @@
             broadcastEmbedHeight();
         }
 
-        function playStationByIndex(index, autoplay = true) {
+        function playShowByIndex(index, autoplay = true) {
             const audio = document.getElementById('live-radio-audio');
             if (audio) audio.pause();
 
@@ -305,11 +350,10 @@
 
             document.getElementById('active-cover').src = show.picture;
             document.getElementById('active-title').innerText = show.name;
-            document.getElementById('active-meta').innerText = 'BEAT Channel';
+            document.getElementById('active-meta').innerText = 'Mixcloud Replay';
             document.getElementById('live-status-badge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Mixcloud Embed';
             document.getElementById('back-to-live-btn').classList.remove('hidden');
 
-            // Show the native Mixcloud iframe embed container so users can tap play natively on iPhone/Safari
             const container = document.getElementById('mixcloud-embed-container');
             const iframe = document.getElementById('mixcloud-iframe');
             if (container && iframe) {
@@ -325,7 +369,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             initLiveAudio();
-            renderList();
+            fetchMixcloudShows();
 
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
