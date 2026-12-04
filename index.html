@@ -313,7 +313,7 @@
             document.getElementById('active-title').innerText = 'BEAT North Wales — Live Broadcast';
             document.getElementById('active-meta').innerText = 'Main Live Stream';
             document.getElementById('live-status-badge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> On Air Live';
-            document.getElementById('back-to-live-btn').classList.add('hidden');
+            document.getElementById('back-to-live-btn').classList.remove('hidden');
 
             const audio = document.getElementById('live-radio-audio');
             if (autoplay && audio) {
@@ -328,8 +328,13 @@
         }
 
         function togglePlayPause() {
+            // Unlock iOS / Safari audio context on user interaction
+            const audio = document.getElementById('live-radio-audio');
+            if (audio) {
+                audio.load();
+            }
+
             if (mode === 'live') {
-                const audio = document.getElementById('live-radio-audio');
                 if (!audio) return;
                 if (isPlaying || isBuffering) {
                     audio.pause();
@@ -344,7 +349,6 @@
 
             if (loadedStreamKey && streamController && widgetReady) {
                 if (!isPlaying) startBufferState(2500);
-                // Ensure mobile web-views explicitly trigger play through widget
                 try {
                     streamController.play();
                 } catch(e) {
@@ -439,15 +443,19 @@
         }
 
         function playEpisodeByIndex(index, autoplay = true) {
+            // Unlock iOS Safari audio session
+            const audio = document.getElementById('live-radio-audio');
+            if (audio) {
+                audio.load();
+                if (!audio.paused) {
+                    audio.pause();
+                    audio.removeAttribute('src');
+                    audio.load();
+                }
+            }
+
             const show = allShows[index];
             if (!show) return;
-
-            const audio = document.getElementById('live-radio-audio');
-            if (audio && !audio.paused) {
-                audio.pause();
-                audio.removeAttribute('src');
-                audio.load();
-            }
 
             if (mode === 'station' && activeKey === show.key && loadedStreamKey === show.key && streamController && widgetReady) {
                 if (!isPlaying) startBufferState(2500);
@@ -481,7 +489,6 @@
             if (!iframe) return;
             loadedStreamKey = feedKey;
             const encodedFeed = encodeURIComponent(feedKey);
-            // Request explicit autoplay and unmuted parameters for mobile web-views
             const autoFlag = autoplay ? '&autoplay=1&mute=0' : '';
             
             setTimeout(() => {
@@ -534,6 +541,15 @@
             initLiveAudio();
             initStreamController();
             renderList();
+
+            // Mobile Safari touch-unlock handler
+            document.addEventListener('touchstart', function unlockSafariAudio() {
+                const audio = document.getElementById('live-radio-audio');
+                if (audio) {
+                    audio.load();
+                }
+                document.removeEventListener('touchstart', unlockSafariAudio);
+            }, { once: true });
 
             const root = document.getElementById('beat-embed-root');
             if (root && typeof ResizeObserver !== 'undefined') {
