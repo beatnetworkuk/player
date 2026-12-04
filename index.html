@@ -97,9 +97,9 @@
             </div>
         </div>
 
-        <!-- Hidden Official Mixcloud Embed Container (Completely out of sight behind the UI) -->
-        <div id="mixcloud-embed-container" class="hidden absolute opacity-0 pointer-events-none w-0 h-0 overflow-hidden z-[-1]" aria-hidden="true">
-            <iframe id="mixcloud-iframe" width="0" height="0" frameborder="0" allow="autoplay" src=""></iframe>
+        <!-- Official Mixcloud Embed Container (Restored to full widget display) -->
+        <div id="mixcloud-embed-container" class="hidden relative w-full bg-[#181615] overflow-hidden z-20" style="height: 120px;">
+            <iframe id="mixcloud-iframe" width="100%" height="120" frameborder="0" allow="autoplay" src=""></iframe>
         </div>
 
         <!-- Station Selector Header -->
@@ -126,7 +126,7 @@
     </div>
 
     <script>
-        const LIVE_STREAM_URL = 'https://uksoutha.streaming.broadcast.radio/beat-north-wales';
+        const LIVE_STREAM_URL = 'https://stream.rcs.revma.com/2h8r7b5mqtpwv';
 
         // Mixcloud cloudcasts feed endpoints for your channels
         const MIXCLOUD_API_URLS = [
@@ -361,6 +361,8 @@
             const iframe = document.getElementById('mixcloud-iframe');
             if (container && iframe) {
                 container.classList.remove('hidden');
+                container.style.height = '120px';
+                iframe.style.height = '120px';
                 
                 let feedPath = show.key;
                 if (!feedPath.startsWith('/')) feedPath = '/' + feedPath;
