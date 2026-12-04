@@ -358,8 +358,19 @@
             const iframe = document.getElementById('mixcloud-iframe');
             if (container && iframe) {
                 container.classList.remove('hidden');
-                const encodedFeed = encodeURIComponent(show.key);
-                iframe.src = `https://www.mixcloud.com/widget/iframe/?feed=${encodedFeed}&hide_cover=1&light=0&autoplay=${autoplay ? 1 : 0}`;
+                
+                // Ensure feed key is properly formatted for Mixcloud widget embed
+                let feedPath = show.key;
+                if (!feedPath.startsWith('/')) feedPath = '/' + feedPath;
+                if (!feedPath.endsWith('/')) feedPath = feedPath + '/';
+
+                // Random start time anywhere from 0 to 900 seconds (0 to 15 minutes)
+                const randomStartSeconds = Math.floor(Math.random() * 901);
+
+                // Mixcloud widget format: feed parameter takes the exact path URL encoded
+                // Using standard iframe query parameters supported by Mixcloud widget widget API
+                const embedUrl = `https://www.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(feedPath)}&hide_cover=1&light=0&autoplay=${autoplay ? 1 : 0}&start=${randomStartSeconds}`;
+                iframe.src = embedUrl;
             }
 
             setPlaybackVisuals(true, false);
