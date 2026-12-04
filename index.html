@@ -97,9 +97,9 @@
             </div>
         </div>
 
-        <!-- Hidden Official Mixcloud Embed Container (Acts as invisible audio player for iOS/Safari) -->
-        <div id="mixcloud-embed-container" class="hidden absolute opacity-0 pointer-events-none w-0 h-0 overflow-hidden">
-            <iframe id="mixcloud-iframe" width="0" height="0" frameborder="0" allow="autoplay" src=""></iframe>
+        <!-- Official Mixcloud Embed Container (Visible & Fully Interactive) -->
+        <div id="mixcloud-embed-container" class="hidden relative w-full bg-[#181615] border-b border-white/10">
+            <iframe id="mixcloud-iframe" width="100%" height="120" frameborder="0" allow="autoplay" src=""></iframe>
         </div>
 
         <!-- Station Selector Header -->
@@ -109,7 +109,7 @@
                 Mixcloud Shows <span id="shows-count" class="text-zinc-400 font-medium">(Loading...)</span>
             </span>
             <div class="flex items-center gap-3">
-                <span class="text-[10px] bg-[#d64334]/20 text-[#d64334] font-bold px-2 py-0.5 rounded border border-[#d64334]/30">v1.2.4-draft</span>
+                <span class="text-[10px] bg-[#d64334]/20 text-[#d64334] font-bold px-2 py-0.5 rounded border border-[#d64334]/30">v1.2.5-draft</span>
                 <button onclick="fetchMixcloudShows()" class="text-[10px] text-zinc-400 hover:text-white transition-colors">
                     <i class="fa-solid fa-rotate mr-1"></i> Refresh
                 </button>
@@ -362,16 +362,12 @@
             if (container && iframe) {
                 container.classList.remove('hidden');
                 
-                // Ensure feed key is properly formatted for Mixcloud widget embed
                 let feedPath = show.key;
                 if (!feedPath.startsWith('/')) feedPath = '/' + feedPath;
                 if (!feedPath.endsWith('/')) feedPath = feedPath + '/';
 
-                // Random start time anywhere from 0 to 900 seconds (0 to 15 minutes)
                 const randomStartSeconds = Math.floor(Math.random() * 901);
 
-                // Mixcloud widget format: feed parameter takes the exact path URL encoded
-                // Using standard iframe query parameters supported by Mixcloud widget widget API
                 const embedUrl = `https://www.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(feedPath)}&hide_cover=1&light=0&autoplay=${autoplay ? 1 : 0}&start=${randomStartSeconds}`;
                 iframe.src = embedUrl;
             }
