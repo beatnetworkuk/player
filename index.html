@@ -1,128 +1,129 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BEAT Player — Listen Now</title>
+    <title>BEAT Player Widget</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f0e0d; color: #f4f4f5; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #181615; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #52525b; }
 
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: transparent;
-            margin: 0;
-            padding: 0;
-            overflow-x: hidden;
+        @keyframes pulse-eq {
+            0%, 100% { height: 4px; }
+            50% { height: 18px; }
         }
-
-        .eq-bar {
-            width: 3px;
-            border-radius: 9999px;
-            background-color: #d64334;
-            height: 4px;
-            transition: height 0.2s ease;
-        }
-        .eq-playing .eq-bar:nth-child(1) { animation: eqPulse 0.7s ease-in-out infinite alternate; }
-        .eq-playing .eq-bar:nth-child(2) { animation: eqPulse 0.5s ease-in-out infinite alternate 0.15s; }
-        .eq-playing .eq-bar:nth-child(3) { animation: eqPulse 0.8s ease-in-out infinite alternate 0.3s; }
-        .eq-playing .eq-bar:nth-child(4) { animation: eqPulse 0.6s ease-in-out infinite alternate 0.1s; }
-
-        @keyframes eqPulse {
-            0% { height: 4px; }
-            100% { height: 16px; }
-        }
+        .eq-bar { width: 3px; background: #d64334; border-radius: 2px; animation: pulse-eq 1.2s ease-in-out infinite; }
+        .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+        .eq-bar:nth-child(4) { animation-delay: 0.1s; }
+        .eq-playing .eq-bar { animation-play-state: running; }
+        .eq-paused .eq-bar { animation-play-state: paused; height: 4px !important; }
     </style>
 </head>
-<body class="text-white antialiased">
+<body class="bg-[#0f0e0d] text-zinc-100 min-h-screen flex items-center justify-center p-0 sm:p-4">
 
-    <div id="beat-embed-root" class="relative w-full max-w-full bg-[#211e1d] border border-white/10 rounded-lg overflow-hidden shadow-xl">
+    <!-- Outer Container -->
+    <div id="beat-embed-root" class="w-full max-w-md bg-[#121110] border border-white/10 rounded-none sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col relative">
 
-        <!-- HTML5 Live Radio Stream Audio Element -->
-        <audio id="live-radio-audio" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline></audio>
-
-        <!-- Now Playing Bar -->
-        <div class="relative z-10 p-5 sm:p-6 bg-[#2a2625] border-b border-white/10">
-            <div class="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
-                
-                <!-- Large Cover Art for Featured Live Show -->
-                <div class="relative w-28 h-28 sm:w-36 sm:h-36 rounded-lg overflow-hidden bg-[#181615] flex-shrink-0 border border-white/15 shadow-xl">
-                    <img id="active-cover"
-                         src="https://brstatic.broadcast.radio/api/image/e3effe26-1fc3-4077-968f-0e9fe106670d.png?g=center&w=600&h=600&c=true"
-                         alt="BEAT North Wales Artwork"
-                         onerror="this.src='https://placehold.co/160x160/211e1d/d64334?text=BEAT'"
-                         class="w-full h-full object-cover">
+        <!-- Top Header / Branding -->
+        <div class="px-4 py-3 bg-[#181615] border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-[#d64334] flex items-center justify-center text-white font-bold text-xs shadow-md">
+                    <i class="fa-solid fa-radio"></i>
                 </div>
-
-                <!-- Active Stream / Show Info (Featured Header Style) -->
-                <div class="min-w-0 flex-1 text-center sm:text-left w-full">
-                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-2">
-                        <span id="live-status-badge" class="inline-flex items-center gap-1.5 bg-[#d64334] text-white text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded">
-                            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-                            Live Now
-                        </span>
-                        <button id="back-to-live-btn" onclick="switchToLiveRadio(true)" class="hidden text-[11px] font-bold uppercase tracking-wider text-[#d64334] hover:text-white bg-white/5 hover:bg-[#d64334] px-2.5 py-1 rounded transition-colors">
-                            Switch to Live
-                        </button>
-                        <span id="active-meta" class="text-xs text-zinc-300">BEAT North Wales</span>
-                    </div>
-
-                    <h2 id="active-title" class="text-lg sm:text-2xl font-extrabold text-white truncate tracking-tight">
-                        BEAT North Wales — Live Broadcast
-                    </h2>
-
-                    <p id="stream-status-text" class="text-xs sm:text-sm text-zinc-300 mt-1">
-                        Tap play to start live stream
-                    </p>
-
-                    <!-- Primary Play / Pause Action Bar -->
-                    <div class="flex items-center justify-center sm:justify-start gap-4 mt-4">
-                        <button id="master-play-btn" onclick="togglePlayPause()" aria-label="Play or Pause Stream"
-                            class="px-6 py-3 rounded-full bg-[#d64334] hover:bg-[#e55344] text-white font-bold text-sm flex items-center gap-3 shadow-lg transition-all active:scale-95 touch-manipulation">
-                            <i id="master-play-icon" class="fa-solid fa-play text-base"></i>
-                            <span id="play-button-label">Listen Live</span>
-                        </button>
-                        <div id="equalizer-bars" class="hidden sm:flex items-end gap-0.5 h-6 px-2">
-                            <span class="eq-bar"></span>
-                            <span class="eq-bar"></span>
-                            <span class="eq-bar"></span>
-                            <span class="eq-bar"></span>
-                        </div>
-                    </div>
+                <div>
+                    <h1 class="font-bold text-sm tracking-tight text-white leading-none">BEAT North Wales</h1>
+                    <p class="text-[10px] text-zinc-400 mt-0.5">Official Player & Replays</p>
                 </div>
+            </div>
+            <div id="live-status-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#d64334]/20 border border-[#d64334]/30 text-[#d64334] text-[10px] font-semibold">
+                <span class="w-2 h-2 rounded-full bg-[#d64334] animate-pulse"></span> Live Now
             </div>
         </div>
 
-        <!-- Station Selector Header -->
-        <div class="relative z-10 px-4 py-3 bg-[#1a1817] border-b border-white/10 flex items-center justify-between gap-3">
-            <span class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-[#d64334]"></span>
-                Stations & Shows <span id="shows-count" class="text-zinc-400 font-medium">(Loading...)</span>
-            </span>
+        <!-- Now Playing Hero Card -->
+        <div class="relative p-5 bg-gradient-to-b from-[#1c1a18] to-[#121110] border-b border-white/10 flex flex-col gap-4">
+            <div class="flex items-center gap-4">
+                <div class="relative w-20 h-20 rounded-xl overflow-hidden shadow-lg border border-white/10 flex-shrink-0 bg-zinc-800">
+                    <img id="active-cover" src="https://brstatic.broadcast.radio/api/image/e3effe26-1fc3-4077-968f-0e9fe106670d.png?g=center&w=600&h=600&c=true" alt="Show Artwork" class="w-full h-full object-cover">
+                    <div id="equalizer-bars" class="eq-paused absolute inset-x-0 bottom-0 bg-black/60 backdrop-blur-sm px-2 py-1 flex items-end justify-center gap-1">
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                    </div>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <span id="active-meta" class="text-[11px] font-semibold text-[#d64334] tracking-wider uppercase">Live Station</span>
+                    <h2 id="active-title" class="text-base font-bold text-white truncate mt-0.5">BEAT North Wales — Live Broadcast</h2>
+                    <p id="stream-status-text" class="text-xs text-zinc-400 truncate mt-1">Tap play button to start audio</p>
+                </div>
+            </div>
+
+            <!-- Master Action Controls -->
             <div class="flex items-center gap-3">
-                <span class="text-[10px] bg-[#d64334]/20 text-[#d64334] font-bold px-2 py-0.5 rounded border border-[#d64334]/30">v1.2.7-draft</span>
-                <button onclick="fetchMixcloudShows()" class="text-[10px] text-zinc-400 hover:text-white transition-colors">
-                    <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                <button onclick="togglePlayPause()" class="flex-1 py-3 px-4 rounded-xl bg-[#d64334] hover:bg-[#bf3a2e] active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-[#d64334]/25 cursor-pointer">
+                    <i id="master-play-icon" class="fa-solid fa-play text-base"></i>
+                    <span id="play-button-label">Listen Live</span>
+                </button>
+                <button id="back-to-live-btn" onclick="switchToLiveRadio(true)" class="hidden py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition border border-white/5 cursor-pointer" title="Return to Live Station">
+                    <i class="fa-solid fa-rotate-left"></i> Live
                 </button>
             </div>
         </div>
 
-        <!-- Station List (Shows Below, with Live Station at the top) -->
-        <div id="shows-list" class="relative z-10 divide-y divide-white/10">
+        <!-- Hidden Audio Element for Live Stream -->
+        <audio id="live-radio-audio" preload="none"></audio>
+
+        <!-- Official Mixcloud Widget (Visible on screen for testing) -->
+        <div id="mixcloud-player-wrapper" class="hidden p-4 bg-[#161413] border-t border-white/10 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Mixcloud Official Player</span>
+                <span id="mixcloud-widget-status" class="text-[10px] text-zinc-400">Ready</span>
+            </div>
+            <div id="mixcloud-iframe-container" class="w-full rounded-xl overflow-hidden bg-black/40 border border-white/10">
+                <iframe id="mixcloud-iframe" 
+                        width="100%" 
+                        height="120" 
+                        frameborder="0" 
+                        allow="autoplay" 
+                        src="https://www.mixcloud.com/widget/iframe/?feed=%2Fbeatdancedigital%2F&hide_cover=0&light=0&autoplay=1">
+                </iframe>
+            </div>
+        </div>
+
+        <!-- Station & Shows List Header -->
+        <div class="px-4 py-2.5 bg-[#161413] border-t border-b border-white/10 flex items-center justify-between">
+            <span class="text-xs font-bold text-zinc-300 uppercase tracking-wider">Stations & Replays</span>
+            <span id="shows-count" class="text-[11px] text-zinc-400">Loading...</span>
+        </div>
+
+        <!-- Shows List Container -->
+        <div id="shows-list" class="divide-y divide-white/5 max-h-[320px] overflow-y-auto">
             <div class="p-6 text-center text-zinc-400 text-xs">
                 <i class="fa-solid fa-circle-notch fa-spin text-base text-[#d64334] mb-2"></i>
                 <p>Loading stations & shows...</p>
             </div>
         </div>
 
-        <!-- Hidden 1px x 1px Mixcloud Embed Layer positioned underneath UI + Direct Audio Fallback -->
-        <div id="mixcloud-embed-container" class="absolute bottom-0 right-0 w-[1px] h-[1px] opacity-0 overflow-hidden z-0 pointer-events-none">
-            <iframe id="mixcloud-iframe" width="100" height="100" frameborder="0" allow="autoplay" src=""></iframe>
-            <audio id="mixcloud-audio-fallback" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline></audio>
+        <!-- Footer Branding -->
+        <div class="px-4 py-2.5 bg-[#121110] border-t border-white/10 text-center text-[10px] text-zinc-400">
+            Powered by BEAT North Wales & Mixcloud
         </div>
+
     </div>
 
+    <!-- Script Logic -->
+    <script src="https://widget.mixcloud.com/media/js/widgetApi.js"></script>
     <script>
         const LIVE_STREAM_URL = 'https://stream.rcs.revma.com/2h8r7b5mqtpwv';
         const BEAT_NORTH_WALES_ART = 'https://brstatic.broadcast.radio/api/image/e3effe26-1fc3-4077-968f-0e9fe106670d.png?g=center&w=600&h=600&c=true';
@@ -138,6 +139,7 @@
         let activeShowIndex = 0;
         let isPlaying = false;
         let isBuffering = false;
+        let mixcloudWidget = null;
 
         function broadcastEmbedHeight() {
             const root = document.getElementById('beat-embed-root');
@@ -207,20 +209,28 @@
                 }
             });
 
-            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
-            if (fallbackAudio) {
-                fallbackAudio.addEventListener('playing', () => {
-                    if (mode === 'station') setPlaybackVisuals(true, false);
-                });
-                fallbackAudio.addEventListener('pause', () => {
-                    if (mode === 'station') setPlaybackVisuals(false, false);
-                });
-                fallbackAudio.addEventListener('error', () => {
-                    if (mode === 'station') {
-                        setPlaybackVisuals(false, false);
-                        document.getElementById('stream-status-text').innerText = 'Playback restricted — tap play to retry';
-                    }
-                });
+            // Initialize Mixcloud Widget API
+            const iframe = document.getElementById('mixcloud-iframe');
+            if (iframe && window.Mixcloud) {
+                try {
+                    mixcloudWidget = Mixcloud.PlayerWidget(iframe);
+                    mixcloudWidget.ready.then(() => {
+                        document.getElementById('mixcloud-widget-status').innerText = 'Connected';
+                        mixcloudWidget.events.play.on(() => {
+                            if (mode === 'station') setPlaybackVisuals(true, false);
+                        });
+                        mixcloudWidget.events.pause.on(() => {
+                            if (mode === 'station') setPlaybackVisuals(false, false);
+                        });
+                        mixcloudWidget.events.ended.on(() => {
+                            if (mode === 'station') setPlaybackVisuals(false, false);
+                        });
+                    }).catch(err => {
+                        console.error('Mixcloud widget init error:', err);
+                    });
+                } catch(e) {
+                    console.error('Mixcloud widget setup error:', e);
+                }
             }
         }
 
@@ -228,16 +238,22 @@
             mode = 'live';
             activeKey = 'LIVE_MAIN';
 
-            const iframe = document.getElementById('mixcloud-iframe');
-            if (iframe) iframe.src = ''; 
-            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
-            if (fallbackAudio) fallbackAudio.pause();
+            if (mixcloudWidget) {
+                try { mixcloudWidget.pause(); } catch(e) {}
+            }
+
+            // Hide Mixcloud wrapper completely when live radio is active
+            const mixcloudWrapper = document.getElementById('mixcloud-player-wrapper');
+            if (mixcloudWrapper) {
+                mixcloudWrapper.classList.add('hidden');
+            }
 
             document.getElementById('active-cover').src = BEAT_NORTH_WALES_ART;
             document.getElementById('active-title').innerText = 'BEAT North Wales — Live Broadcast';
-            document.getElementById('active-meta').innerText = 'BEAT North Wales';
-            document.getElementById('live-status-badge').innerHTML = '<span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> Live Now';
+            document.getElementById('active-meta').innerText = 'Live Station';
+            document.getElementById('live-status-badge').innerHTML = '<span class="w-2 h-2 rounded-full bg-[#d64334] animate-pulse"></span> Live Now';
             document.getElementById('back-to-live-btn').classList.add('hidden');
+            document.getElementById('mixcloud-widget-status').innerText = 'Ready';
 
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
@@ -261,9 +277,7 @@
 
         function togglePlayPause() {
             const audio = document.getElementById('live-radio-audio');
-            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
             if (audio) { audio.muted = false; audio.volume = 1.0; }
-            if (fallbackAudio) { fallbackAudio.muted = false; fallbackAudio.volume = 1.0; }
 
             if (mode === 'live') {
                 if (!audio) return;
@@ -276,111 +290,51 @@
                 return;
             }
 
-            // Mixcloud mode toggle: toggle between iframe widget and fallback audio
-            const iframe = document.getElementById('mixcloud-iframe');
-            if (isPlaying) {
-                if (iframe) iframe.src = '';
-                if (fallbackAudio) fallbackAudio.pause();
-                setPlaybackVisuals(false, false);
-            } else {
-                playItemByIndex(activeShowIndex, true);
+            // Mixcloud mode toggle via widget API
+            if (mixcloudWidget) {
+                if (isPlaying) {
+                    mixcloudWidget.pause();
+                    setPlaybackVisuals(false, false);
+                } else {
+                    mixcloudWidget.play();
+                    setPlaybackVisuals(true, false);
+                }
             }
         }
 
         async function fetchMixcloudShows() {
-            try {
-                const results = await Promise.all(
-                    MIXCLOUD_API_URLS.map(url => fetch(url).then(res => res.json()).catch(() => ({ data: [] })))
-                );
-
-                let combined = [];
-                results.forEach(res => {
-                    if (res && res.data) {
-                        combined = combined.concat(res.data);
-                    }
-                });
-
-                let fetchedShows = [];
-                if (combined.length > 0) {
-                    fetchedShows = combined.map(item => ({
-                        type: 'mixcloud',
-                        key: item.key,
-                        name: item.name || 'Untitled Show',
-                        picture: item.pictures?.large || item.pictures?.medium || BEAT_NORTH_WALES_ART,
-                        tags: item.tags ? item.tags.map(t => t.name).join(', ') : 'BEAT Show',
-                        audioUrl: item.audio_url || null
-                    }));
-                } else {
-                    fetchedShows = [
-                        { type: 'mixcloud', key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: BEAT_NORTH_WALES_ART, tags: 'Dance', audioUrl: null },
-                        { type: 'mixcloud', key: '/beatdancedigital/beat-anthems/', name: 'BEAT Hits & Anthems', picture: BEAT_NORTH_WALES_ART, tags: 'Hits', audioUrl: null }
-                    ];
+            allShows = [
+                {
+                    key: 'LIVE_MAIN',
+                    name: 'BEAT North Wales — Live Broadcast',
+                    picture: BEAT_NORTH_WALES_ART,
+                    type: 'live'
                 }
+            ];
 
-                allShows = [
-                    {
-                        type: 'live',
-                        key: 'LIVE_MAIN',
-                        name: 'BEAT North Wales — Live Broadcast',
-                        picture: BEAT_NORTH_WALES_ART,
-                        tags: 'Live Station',
-                        audioUrl: null
-                    },
-                    ...fetchedShows
-                ];
-
-                document.getElementById('shows-count').innerText = `(${allShows.length})`;
-                renderList();
-            } catch (err) {
-                console.error('Error fetching Mixcloud shows:', err);
-                allShows = [
-                    { type: 'live', key: 'LIVE_MAIN', name: 'BEAT North Wales — Live Broadcast', picture: BEAT_NORTH_WALES_ART, tags: 'Live Station', audioUrl: null },
-                    { type: 'mixcloud', key: '/beatdancedigital/', name: 'BEAT Dance Channel', picture: BEAT_NORTH_WALES_ART, tags: 'Dance', audioUrl: null }
-                ];
-                document.getElementById('shows-count').innerText = `(${allShows.length})`;
-                renderList();
-            }
-        }
-
-        function renderList() {
-            const container = document.getElementById('shows-list');
-            if (!container) return;
-
-            if (allShows.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-zinc-400 text-xs">No shows found.</div>`;
-                return;
+            for (const apiUrl of MIXCLOUD_API_URLS) {
+                try {
+                    const res = await fetch(apiUrl);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.data) {
+                            data.data.forEach(item => {
+                                allShows.push({
+                                    key: item.key,
+                                    name: item.name,
+                                    picture: item.pictures && item.pictures.large ? item.pictures.large : BEAT_NORTH_WALES_ART,
+                                    type: 'mixcloud'
+                                });
+                            });
+                        }
+                    }
+                } catch(e) {
+                    console.warn('Could not fetch Mixcloud feed:', apiUrl, e);
+                }
             }
 
-            container.innerHTML = allShows.map((item, idx) => {
-                const isSelected = item.type === 'live' ? (mode === 'live') : (mode === 'station' && item.key === activeKey);
-                let btnIcon = 'fa-play text-xs ml-0.5';
-                if (isSelected && isBuffering) btnIcon = 'fa-circle-notch fa-spin text-xs';
-                else if (isSelected && isPlaying) btnIcon = 'fa-pause text-xs';
-
-                return `
-                    <div onclick="playItemByIndex(${idx}, true)"
-                         class="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${isSelected ? 'bg-[#d64334]/15' : 'hover:bg-white/[0.04]'}">
-                        <div class="flex items-center gap-3.5 min-w-0 flex-1">
-                            <div class="relative w-12 h-12 rounded-md overflow-hidden bg-[#181615] flex-shrink-0 border ${isSelected ? 'border-[#d64334]' : 'border-white/10'}">
-                                <img src="${item.picture}" alt="${item.name}" class="w-full h-full object-cover">
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="text-xs sm:text-sm font-semibold truncate ${isSelected ? 'text-[#d64334]' : 'text-white'}">
-                                    ${item.name}
-                                </p>
-                                <p class="text-[11px] text-zinc-400 mt-0.5 truncate flex items-center gap-1.5">
-                                    <span class="w-1.5 h-1.5 rounded-full ${isSelected && isPlaying ? 'bg-[#d64334] animate-pulse' : 'bg-zinc-500'}"></span>
-                                    ${isSelected && isPlaying ? (item.type === 'live' ? 'Streaming Live' : 'Playing Replay') : item.tags}
-                                </p>
-                            </div>
-                        </div>
-                        <button type="button" aria-label="Play" class="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 border ${isSelected ? 'bg-[#d64334] text-white border-[#d64334]' : 'bg-transparent text-white border-[#d64334]/70 hover:bg-[#d64334]'}" >
-                            <i class="fa-solid ${btnIcon}"></i>
-                        </button>
-                    </div>
-                `;
-            }).join('');
-
+            document.getElementById('shows-count').innerText = `${allShows.length} available`;
+            renderList();
             broadcastEmbedHeight();
         }
 
@@ -401,57 +355,95 @@
             mode = 'station';
             activeKey = item.key;
 
+            // Reveal Mixcloud wrapper out of view when a show is selected
+            const mixcloudWrapper = document.getElementById('mixcloud-player-wrapper');
+            if (mixcloudWrapper) {
+                mixcloudWrapper.classList.remove('hidden');
+            }
+
             document.getElementById('active-cover').src = item.picture;
             document.getElementById('active-title').innerText = item.name;
             document.getElementById('active-meta').innerText = 'Mixcloud Replay';
-            document.getElementById('live-status-badge').innerHTML = '<span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> Replay Show';
+            document.getElementById('live-status-badge').innerHTML = '<span class="w-2 h-2 rounded-full bg-zinc-500"></span> Replay';
             document.getElementById('back-to-live-btn').classList.remove('hidden');
 
-            const iframe = document.getElementById('mixcloud-iframe');
-            const fallbackAudio = document.getElementById('mixcloud-audio-fallback');
-
-            let feedPath = item.key;
-            if (!feedPath.startsWith('/')) feedPath = '/' + feedPath;
-            if (!feedPath.endsWith('/')) feedPath = '/' + feedPath;
-
-            const randomStartSeconds = Math.floor(Math.random() * 901);
-            const embedUrl = `https://www.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(feedPath)}&hide_cover=1&light=0&autoplay=${autoplay ? 1 : 0}&start=${randomStartSeconds}`;
-            
-            if (iframe) iframe.src = embedUrl;
-
-            // Direct HTML5 audio fallback playback support for restricted environments
-            if (fallbackAudio) {
-                // Construct direct mp3 stream source from Mixcloud cloudcast key pattern
-                const directStreamUrl = `https://streammix.mixcloud.com/c/m/48/${feedPath.replace(/^\//, '').replace(/\/$/, '')}.mp3`;
-                fallbackAudio.src = directStreamUrl;
-                fallbackAudio.load();
-                if (autoplay) {
-                    fallbackAudio.play().catch(() => {
-                        console.log('Direct fallback audio stream waiting for interaction');
-                    });
+            try {
+                const encodedFeed = encodeURIComponent(item.key);
+                const iframe = document.getElementById('mixcloud-iframe');
+                if (iframe) {
+                    iframe.src = `https://www.mixcloud.com/widget/iframe/?feed=${encodedFeed}&hide_cover=1&light=0&autoplay=${autoplay ? '1' : '0'}`;
+                    if (autoplay) {
+                        setPlaybackVisuals(true, false);
+                    }
                 }
+            } catch(e) {
+                console.error('Mixcloud widget exception:', e);
+                setPlaybackVisuals(false, false);
             }
 
-            setPlaybackVisuals(true, false);
             renderList();
             broadcastEmbedHeight();
+        }
+
+        function renderList() {
+            const container = document.getElementById('shows-list');
+            if (!container) return;
+
+            if (allShows.length === 0) {
+                container.innerHTML = `
+                    <div class="p-6 text-center text-zinc-400 text-xs">
+                        <i class="fa-solid fa-circle-notch fa-spin text-base text-[#d64334] mb-2"></i>
+                        <p>Loading stations & shows...</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            allShows.forEach((item, index) => {
+                const isActive = (item.key === activeKey);
+                const isItemPlaying = isActive && isPlaying;
+
+                let badgeHtml = '';
+                if (item.type === 'live') {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#d64334]/20 text-[#d64334] border border-[#d64334]/30">Live Station</span>`;
+                } else {
+                    badgeHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-800 text-zinc-300 border border-white/5">Show Replay</span>`;
+                }
+
+                html += `
+                    <div onclick="playItemByIndex(${index}, true)" class="group px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition ${isActive ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="relative w-11 h-11 rounded-lg overflow-hidden bg-zinc-800 flex-shrink-0 border border-white/10">
+                                <img src="${item.picture}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition">
+                                ${isItemPlaying ? '<div class="absolute inset-0 bg-black/40 flex items-center justify-center"><i class="fa-solid fa-volume-high text-[#d64334] text-xs animate-pulse"></i></div>' : ''}
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="text-xs font-semibold truncate ${isActive ? 'text-[#d64334]' : 'text-zinc-200 group-hover:text-white'}">${item.name}</h3>
+                                <div class="flex items-center gap-2 mt-1">
+                                    ${badgeHtml}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex-shrink-0">
+                            <button class="w-8 h-8 rounded-full ${isActive && isPlaying ? 'bg-[#d64334] text-white' : 'bg-zinc-800 text-zinc-300 group-hover:bg-[#d64334] group-hover:text-white'} flex items-center justify-center text-xs transition shadow">
+                                <i class="fa-solid ${isActive && isPlaying ? 'fa-pause' : 'fa-play'}"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
         }
 
         window.addEventListener('DOMContentLoaded', () => {
             initLiveAudio();
             fetchMixcloudShows();
-
-            const audio = document.getElementById('live-radio-audio');
-            if (audio) {
-                audio.src = LIVE_STREAM_URL;
-                audio.load();
-            }
-
-            const root = document.getElementById('beat-embed-root');
-            if (root && typeof ResizeObserver !== 'undefined') {
-                new ResizeObserver(() => broadcastEmbedHeight()).observe(root);
-            }
         });
+
+        window.addEventListener('resize', broadcastEmbedHeight);
     </script>
 </body>
 </html>
+
