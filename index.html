@@ -97,9 +97,9 @@
             </div>
         </div>
 
-        <!-- Hidden Official Mixcloud Embed Container (Completely out of sight behind the UI) -->
-        <div id="mixcloud-embed-container" class="hidden absolute opacity-0 pointer-events-none w-0 h-0 overflow-hidden z-[-1]" aria-hidden="true">
-            <iframe id="mixcloud-iframe" width="0" height="0" frameborder="0" allow="autoplay" src=""></iframe>
+        <!-- Official Mixcloud Embed Container (Visible & Fully Interactive) -->
+        <div id="mixcloud-embed-container" class="hidden relative w-full bg-[#181615] border-b border-white/10">
+            <iframe id="mixcloud-iframe" width="100%" height="120" frameborder="0" allow="autoplay" src=""></iframe>
         </div>
 
         <!-- Station Selector Header -->
@@ -354,7 +354,7 @@
             document.getElementById('active-cover').src = show.picture;
             document.getElementById('active-title').innerText = show.name;
             document.getElementById('active-meta').innerText = 'Mixcloud Replay';
-            document.getElementById('live-status-badge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Mixcloud Playback';
+            document.getElementById('live-status-badge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Mixcloud Embed';
             document.getElementById('back-to-live-btn').classList.remove('hidden');
 
             const container = document.getElementById('mixcloud-embed-container');
