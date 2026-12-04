@@ -117,7 +117,7 @@
         <div class="relative z-10 px-4 py-3 bg-[#1a1817] border-b border-white/10 flex items-center justify-between gap-3">
             <span class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-[#d64334]"></span>
-                Listen to our other stations <span id="shows-count" class="text-zinc-400 font-medium">(2)</span>
+                Listen to our other stations <span id="shows-count" class="text-zinc-400 font-medium"></span>
             </span>
             <div class="relative w-44 sm:w-56">
                 <i class="fa-solid fa-magnifying-glass text-[11px] text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
@@ -127,35 +127,25 @@
         </div>
 
         <!-- Auto-Expanding List of Shows -->
-        <div id="shows-list" class="relative z-10 divide-y divide-white/10"></div>
+        <div id="shows-list" class="relative z-10 divide-y divide-white/10">
+            <!-- Loading State -->
+            <div class="p-4 flex items-center gap-3 animate-pulse">
+                <div class="w-11 h-11 rounded-md bg-white/5"></div>
+                <div class="flex-1 space-y-2">
+                    <div class="h-3.5 bg-white/5 rounded w-2/3"></div>
+                    <div class="h-2.5 bg-white/5 rounded w-1/3"></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
         const LIVE_STREAM_URL = 'https://uksoutha.streaming.broadcast.radio/beat-north-wales';
+        const CHANNEL_HANDLE = 'beatdancedigital';
+        const FEED_ENDPOINT = `https://api.mixcloud.com/${CHANNEL_HANDLE}/cloudcasts/?limit=15`;
 
-        // Direct curated station list guaranteed to render instantly on mobile apps without waiting for external API network requests
-        let allShows = [
-            {
-                key: '/beatdancedigital/',
-                name: 'BEAT Dance — Non-Stop Club & Dance',
-                pictures: {
-                    large: 'https://placehold.co/300x300/211e1d/d64334?text=BEAT+DANCE',
-                    medium: 'https://placehold.co/150x150/211e1d/d64334?text=BEAT'
-                },
-                tags: [{name: 'Dance'}, {name: 'Club'}]
-            },
-            {
-                key: '/beatdancedigital/beat-anthems/',
-                name: 'BEAT Anthems — Massive Throwback Favourites',
-                pictures: {
-                    large: 'https://placehold.co/300x300/211e1d/d64334?text=BEAT+ANTHEMS',
-                    medium: 'https://placehold.co/150x150/211e1d/d64334?text=ANTHEMS'
-                },
-                tags: [{name: 'Anthems'}, {name: 'Throwback'}]
-            }
-        ];
-
-        let filteredShows = [...allShows];
+        let allShows = [];
+        let filteredShows = [];
         let mode = 'live'; // 'live' or 'station'
         let activeKey = 'LIVE_MAIN';
         let loadedStreamKey = '';
@@ -164,6 +154,25 @@
         let streamController = null;
         let widgetReady = false;
         let bufferTimeout = null;
+
+        const FALLBACK_EPISODES = [
+            {
+                key: '/beatdancedigital/',
+                name: 'Dance',
+                pictures: {
+                    large: 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png',
+                    medium: 'https://thumbnail.mixcloud.com/w/300/h/300/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png'
+                }
+            },
+            {
+                key: '/beatdancedigital/beat-anthems/',
+                name: 'Hits of 26',
+                pictures: {
+                    large: 'https://thumbnail.mixcloud.com/w/600/h/600/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png',
+                    medium: 'https://thumbnail.mixcloud.com/w/300/h/300/img/upload/mixcloud/user/logo/053b2767-f4a7-47b2-b430-b91176b1f20d.png'
+                }
+            }
+        ];
 
         function broadcastEmbedHeight() {
             const root = document.getElementById('beat-embed-root');
@@ -328,11 +337,9 @@
         }
 
         function togglePlayPause() {
-            // Unlock iOS / Safari audio context on user interaction
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
                 audio.load();
-                // iOS requires an explicit play() call directly inside a user tap event
                 audio.play().then(() => {
                     audio.pause();
                 }).catch(err => {});
@@ -365,6 +372,23 @@
                 const idx = allShows.findIndex(s => s.key === activeKey);
                 playEpisodeByIndex(idx >= 0 ? idx : 0, true);
             }
+        }
+
+        async function loadRecentShows() {
+            try {
+                const response = await fetch(FEED_ENDPOINT);
+                if (!response.ok) throw new Error('Feed fetch failed');
+                const data = await response.json();
+                allShows = (data && data.data && data.data.length > 0) ? data.data : FALLBACK_EPISODES;
+            } catch (err) {
+                allShows = FALLBACK_EPISODES;
+            }
+
+            filteredShows = [...allShows];
+            document.getElementById('shows-count').innerText = `(${allShows.length})`;
+
+            renderList();
+            broadcastEmbedHeight();
         }
 
         function filterShows() {
@@ -447,7 +471,6 @@
         }
 
         function playEpisodeByIndex(index, autoplay = true) {
-            // Unlock iOS Safari audio session
             const audio = document.getElementById('live-radio-audio');
             if (audio) {
                 audio.load();
@@ -547,9 +570,8 @@
         window.addEventListener('DOMContentLoaded', () => {
             initLiveAudio();
             initStreamController();
-            renderList();
+            loadRecentShows();
 
-            // Mobile Safari touch-unlock handler across entire document
             const unlockHandler = () => {
                 const audio = document.getElementById('live-radio-audio');
                 if (audio) {
