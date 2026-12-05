@@ -75,19 +75,19 @@
 
         <!-- Station & Shows List Header -->
         <div class="px-4 py-2.5 bg-[#161413] border-b border-white/10 flex items-center justify-between">
-            <span class="text-xs font-bold text-zinc-300 uppercase tracking-wider">Stations</span>
+            <span class="text-xs font-bold text-zinc-300 uppercase tracking-wider">Stations & Shows</span>
             <span id="shows-count" class="text-[11px] text-zinc-400">Loading...</span>
         </div>
 
-        <!-- Shows List Container (Expands naturally for dynamic widget height) -->
-        <div id="shows-list" class="divide-y divide-white/5">
+        <!-- Shows List Container -->
+        <div id="shows-list" class="divide-y divide-white/5 max-h-64 overflow-y-auto">
             <div class="p-6 text-center text-zinc-400 text-xs">
                 <i class="fa-solid fa-circle-notch fa-spin text-base text-[#d64334] mb-2"></i>
                 <p>Loading stations...</p>
             </div>
         </div>
 
-        <!-- Official Mixcloud Widget (Moved to bottom of widget) -->
+        <!-- Official Mixcloud Widget Wrapper -->
         <div id="mixcloud-player-wrapper" class="hidden p-4 bg-[#161413] border-t border-white/10 flex flex-col gap-2">
             <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Mixcloud Official Player</span>
@@ -96,10 +96,10 @@
             <div id="mixcloud-iframe-container" class="w-full rounded-xl overflow-hidden bg-black/40 border border-white/10">
                 <iframe id="mixcloud-iframe" 
                         width="100%" 
-                        height="120" 
+                        height="70" 
                         frameborder="0" 
-                        allow="autoplay" 
-                        src="https://www.mixcloud.com/widget/iframe/?feed=%2Fbeatdancedigital%2F&hide_cover=1&light=0&autoplay=0">
+                        allow="encrypted-media; fullscreen; autoplay; idle-detection; speaker-selection; web-share;" 
+                        src="https://player-widget.mixcloud.com/widget/iframe/?26=1&hide_cover=1&mini=1&light=1&autoplay=0&feed=%2Fbeatdancedigital%2Fbeat-dance%2F">
                 </iframe>
             </div>
         </div>
@@ -117,8 +117,14 @@
             'https://api.mixcloud.com/beatdancedigital/beat-anthems/cloudcasts/'
         ];
 
+        // Fallback shows list in case the API is blocked or offline
+        const FALLBACK_SHOWS = [
+            { key: '/beatdancedigital/beat-dance/', name: 'BEAT Dance Show', picture: BEAT_NORTH_WALES_ART, type: 'mixcloud' },
+            { key: '/beatdancedigital/beat-anthems/', name: 'BEAT Anthems', picture: BEAT_NORTH_WALES_ART, type: 'mixcloud' }
+        ];
+
         let allShows = [];
-        let mode = 'live'; // 'live' or 'station'
+        let mode = 'live'; 
         let activeKey = 'LIVE_MAIN';
         let activeShowIndex = 0;
         let isPlaying = false;
@@ -128,6 +134,7 @@
         let connectingTimeout = null;
         let mixcloudSyncInterval = null;
         let lastMixcloudPosition = -1;
+        let randomizedShowsMap = {};
 
         function broadcastEmbedHeight() {
             const root = document.getElementById('beat-embed-root');
@@ -147,7 +154,6 @@
                 connectingTimeout = null;
             }
 
-            // Prevent infinite "Connecting..." state if an iframe or stream event is delayed
             if (buffering) {
                 connectingTimeout = setTimeout(() => {
                     if (isBuffering) {
@@ -191,7 +197,7 @@
                 if (buffering) {
                     statusText.innerText = 'Connecting audio stream...';
                 } else if (playing) {
-                    statusText.innerText = 'Live on air • Streaming now';
+                    statusText.innerText = mode === 'live' ? 'Live on air • Streaming now' : 'Simulated Live • Shuffled playback';
                 } else {
                     statusText.innerText = mode === 'live' ? 'Tap play to start live stream' : 'Paused • Tap Listen Live';
                 }
@@ -228,22 +234,33 @@
             } catch (e) {}
         }
 
-        function triggerMixcloudAutoplayFix(widgetInstance) {
+        // Automatically skips to a random starting position on the first play of each show
+        function handleRandomSkipAndPlay(widgetInstance, showKey) {
             if (!widgetInstance) return;
-            try {
-                widgetInstance.play();
-                setTimeout(() => {
-                    if (mode !== 'station') return;
-                    try { widgetInstance.pause(); } catch (e) {}
-                    setTimeout(() => {
-                        if (mode !== 'station') return;
-                        try { widgetInstance.play(); } catch (e) {}
-                        setTimeout(checkMixcloudPlayingState, 300);
-                    }, 220);
-                }, 320);
-            } catch (e) {
-                setTimeout(checkMixcloudPlayingState, 300);
-            }
+
+            widgetInstance.play();
+
+            if (randomizedShowsMap[showKey]) return;
+            randomizedShowsMap[showKey] = true;
+
+            setTimeout(() => {
+                try {
+                    widgetInstance.getDuration().then(duration => {
+                        let totalDuration = (typeof duration === 'number' && duration > 0) ? duration : 0;
+                        let maxRandomTime = totalDuration > 900 ? totalDuration - 600 : (totalDuration > 300 ? totalDuration / 2 : 0);
+                        let randomSecond = maxRandomTime > 0 ? Math.floor(Math.random() * maxRandomTime) : 0;
+
+                        if (randomSecond > 30) {
+                            widgetInstance.seek(randomSecond);
+                        }
+                        widgetInstance.play();
+                    }).catch(() => {
+                        widgetInstance.play();
+                    });
+                } catch (e) {
+                    widgetInstance.play();
+                }
+            }, 700);
         }
 
         function handleMixcloudPostMessage(event) {
@@ -271,7 +288,7 @@
             }
         }
 
-        function bindMixcloudWidget(iframe, runAutoplayFix = false) {
+        function bindMixcloudWidget(iframe, runAutoplay = false, showKey = activeKey) {
             if (!iframe || !window.Mixcloud) return;
             mixcloudReady = false;
             lastMixcloudPosition = -1;
@@ -302,8 +319,8 @@
                         });
                     }
 
-                    if (runAutoplayFix && mode === 'station') {
-                        triggerMixcloudAutoplayFix(mixcloudWidget);
+                    if (runAutoplay && mode === 'station') {
+                        handleRandomSkipAndPlay(mixcloudWidget, showKey);
                     } else {
                         checkMixcloudPlayingState();
                     }
@@ -335,10 +352,9 @@
                 }
             });
 
-            // Initialize and prime Mixcloud Widget API immediately on startup
             const iframe = document.getElementById('mixcloud-iframe');
             if (iframe) {
-                bindMixcloudWidget(iframe);
+                bindMixcloudWidget(iframe, false, activeKey);
             }
         }
 
@@ -350,7 +366,6 @@
                 try { mixcloudWidget.pause(); } catch(e) {}
             }
 
-            // Hide Mixcloud wrapper completely when live radio is active
             const mixcloudWrapper = document.getElementById('mixcloud-player-wrapper');
             if (mixcloudWrapper) {
                 mixcloudWrapper.classList.add('hidden');
@@ -398,13 +413,16 @@
                 return;
             }
 
-            // Mixcloud mode toggle via widget API (never stall in buffering state)
             if (mixcloudWidget) {
                 if (isPlaying || isBuffering) {
                     try { mixcloudWidget.pause(); } catch (e) {}
                     setPlaybackVisuals(false, false);
                 } else {
-                    triggerMixcloudAutoplayFix(mixcloudWidget);
+                    try {
+                        mixcloudWidget.play();
+                    } catch (e) {
+                        handleRandomSkipAndPlay(mixcloudWidget, activeKey);
+                    }
                     setPlaybackVisuals(true, false);
                 }
             } else {
@@ -413,7 +431,6 @@
         }
 
         async function fetchMixcloudShows() {
-            // Render BEAT North Wales immediately so the station list never stalls on network requests
             allShows = [
                 {
                     key: 'LIVE_MAIN',
@@ -423,43 +440,45 @@
                 }
             ];
 
-            document.getElementById('shows-count').innerText = `${allShows.length} available`;
-            renderList();
-            broadcastEmbedHeight();
-
-            const seenKeys = new Set(['LIVE_MAIN']);
+            let fetchedAny = false;
 
             for (const apiUrl of MIXCLOUD_API_URLS) {
                 try {
                     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                    const timeoutId = controller ? setTimeout(() => controller.abort(), 5000) : null;
+                    const timeoutId = controller ? setTimeout(() => controller.abort(), 4000) : null;
 
                     const res = await fetch(apiUrl, controller ? { signal: controller.signal } : {});
                     if (timeoutId) clearTimeout(timeoutId);
 
                     if (res.ok) {
                         const data = await res.json();
-                        if (data && Array.isArray(data.data)) {
+                        if (data && Array.isArray(data.data) && data.data.length > 0) {
                             data.data.forEach(item => {
-                                if (item && item.key && !seenKeys.has(item.key)) {
-                                    seenKeys.add(item.key);
+                                if (item && item.key) {
                                     allShows.push({
                                         key: item.key,
                                         name: item.name,
                                         picture: item.pictures && item.pictures.large ? item.pictures.large : BEAT_NORTH_WALES_ART,
                                         type: 'mixcloud'
                                     });
+                                    fetchedAny = true;
                                 }
                             });
-                            document.getElementById('shows-count').innerText = `${allShows.length} available`;
-                            renderList();
-                            broadcastEmbedHeight();
                         }
                     }
                 } catch(e) {
-                    console.warn('Could not fetch Mixcloud feed:', apiUrl, e);
+                    console.warn('Mixcloud API fetch warning:', apiUrl, e);
                 }
             }
+
+            // If API feeds fail/block, populate with guaranteed fallbacks so shows are always visible
+            if (!fetchedAny) {
+                FALLBACK_SHOWS.forEach(show => allShows.push(show));
+            }
+
+            document.getElementById('shows-count').innerText = `${allShows.length} available`;
+            renderList();
+            broadcastEmbedHeight();
         }
 
         function playItemByIndex(index, autoplay = true) {
@@ -479,7 +498,6 @@
             mode = 'station';
             activeKey = item.key;
 
-            // Reveal Mixcloud wrapper when a station is selected
             const mixcloudWrapper = document.getElementById('mixcloud-player-wrapper');
             if (mixcloudWrapper) {
                 mixcloudWrapper.classList.remove('hidden');
@@ -487,38 +505,32 @@
 
             document.getElementById('active-cover').src = item.picture;
             document.getElementById('active-title').innerText = item.name;
-            document.getElementById('active-meta').innerText = 'Live Station';
-            document.getElementById('live-status-badge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-[#d64334] animate-pulse"></span> Live Now';
+            document.getElementById('active-meta').innerText = 'Simulated Live';
+            document.getElementById('live-status-badge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-[#d64334] animate-pulse"></span> Shuffled Play';
             document.getElementById('back-to-live-btn').classList.remove('hidden');
 
-            // Only show "Connecting..." until Mixcloud's actual play event confirms audio started
             setPlaybackVisuals(false, autoplay);
 
-            try {
-                if (mixcloudWidget && mixcloudReady && typeof mixcloudWidget.load === 'function') {
-                    mixcloudWidget.load(item.key, autoplay).then(() => {
-                        if (autoplay && mode === 'station') {
-                            triggerMixcloudAutoplayFix(mixcloudWidget);
-                        }
-                    }).catch(() => {
-                        const encodedFeed = encodeURIComponent(item.key);
-                        const iframe = document.getElementById('mixcloud-iframe');
-                        if (iframe) {
-                            iframe.onload = () => bindMixcloudWidget(iframe, autoplay);
-                            iframe.src = `https://www.mixcloud.com/widget/iframe/?feed=${encodedFeed}&hide_cover=1&light=0&autoplay=${autoplay ? '1' : '0'}`;
-                        }
-                    });
-                } else {
-                    const encodedFeed = encodeURIComponent(item.key);
-                    const iframe = document.getElementById('mixcloud-iframe');
-                    if (iframe) {
-                        iframe.onload = () => bindMixcloudWidget(iframe, autoplay);
-                        iframe.src = `https://www.mixcloud.com/widget/iframe/?feed=${encodedFeed}&hide_cover=1&light=0&autoplay=${autoplay ? '1' : '0'}`;
+            const encodedFeed = encodeURIComponent(item.key);
+            const iframe = document.getElementById('mixcloud-iframe');
+            const newSrc = `https://player-widget.mixcloud.com/widget/iframe/?26=1&hide_cover=1&mini=1&light=1&autoplay=${autoplay ? '1' : '0'}&feed=${encodedFeed}`;
+
+            if (mixcloudWidget && mixcloudReady && typeof mixcloudWidget.load === 'function') {
+                mixcloudWidget.load(item.key, autoplay).then(() => {
+                    if (autoplay && mode === 'station') {
+                        handleRandomSkipAndPlay(mixcloudWidget, item.key);
                     }
+                }).catch(() => {
+                    if (iframe) {
+                        iframe.onload = () => bindMixcloudWidget(iframe, autoplay, item.key);
+                        iframe.src = newSrc;
+                    }
+                });
+            } else {
+                if (iframe) {
+                    iframe.onload = () => bindMixcloudWidget(iframe, autoplay, item.key);
+                    iframe.src = newSrc;
                 }
-            } catch(e) {
-                console.error('Mixcloud widget exception:', e);
-                setPlaybackVisuals(false, false);
             }
 
             renderList();
@@ -543,8 +555,7 @@
             allShows.forEach((item, index) => {
                 const isActive = (item.key === activeKey);
                 const isItemPlaying = isActive && isPlaying;
-
-                const badgeHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#d64334]/20 text-[#d64334] border border-[#d64334]/30">Live Station</span>`;
+                const badgeLabel = item.type === 'live' ? 'Live Station' : 'Simulated Live';
 
                 html += `
                     <div onclick="playItemByIndex(${index}, true)" class="group px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition ${isActive ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'}">
@@ -556,7 +567,7 @@
                             <div class="min-w-0">
                                 <h3 class="text-xs font-semibold truncate ${isActive ? 'text-[#d64334]' : 'text-zinc-200 group-hover:text-white'}">${item.name}</h3>
                                 <div class="flex items-center gap-2 mt-1">
-                                    ${badgeHtml}
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#d64334]/20 text-[#d64334] border border-[#d64334]/30">${badgeLabel}</span>
                                 </div>
                             </div>
                         </div>
